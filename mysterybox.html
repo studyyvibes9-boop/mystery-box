@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stage 1: Pick Your Mystery Box 🎁</title>
+    
+    <!-- Canvas Confetti Library for the Winning Burst -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        :root {
+            --bg-dark: #000000; /* Pure Apple Deep Black */
+            --pink-accent: #ff375f; /* Apple iOS Premium Pink */
+            --gold-accent: #ffd60a; /* Apple iOS Premium Gold */
+            --red-accent: #ff453a; /* Apple iOS Premium Red */
+            --glass-bg: rgba(28, 28, 30, 0.7); /* Apple Heavy Frost Glass */
+            --glass-border: rgba(255, 255, 255, 0.1);
+            
+            --font-apple-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+            --font-apple-serif: "New York", Georgia, Cambria, "Times New Roman", Times, serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            letter-spacing: -0.022em;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #ffffff;
+            font-family: var(--font-apple-display);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 50% 10%, rgba(255, 55, 95, 0.12) 0%, transparent 50%),
+                radial-gradient(circle at 50% 90%, rgba(142, 68, 173, 0.08) 0%, transparent 60%);
+            background-attachment: fixed;
+            padding: 1.25rem;
+        }
+
+        /* Ambient Dynamic Floating Hearts Canvas Background */
+        #ambientParticleCanvas {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Apple Glassmorphic Frame */
+        .glass-panel {
+            position: relative;
+            z-index: 2;
+            background: var(--glass-bg);
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            border: 1px solid var(--glass-border);
+            border-radius: 32px;
+            padding: 3.5rem 2rem;
+            max-width: 480px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 40px 80px rgba(0, 0, 0, 0.6);
+        }
+
+        .title-romantic {
+            font-family: var(--font-apple-serif);
+            font-weight: 700;
+            color: #ffffff;
+            font-size: 2.4rem;
+            margin-bottom: 0.75rem;
+            letter-spacing: -0.03em;
+        }
+
+        .subtitle-romantic {
+            font-family: var(--font-apple-display);
+            font-size: 0.95rem;
+            font-weight: 400;
+            color: #8e8e93;
+            margin-bottom: 3rem;
+        }
+
+        /* Core 3x3 Responsive Grid */
+        .grid-3x3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.25rem;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+
+        .box-wrapper {
+            aspect-ratio: 1;
+            perspective: 1200px;
+        }
+
+        .gift-box {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            cursor: pointer;
+        }
+
+        .gift-front, .gift-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Box Cover Design */
+        .gift-front {
+            background: linear-gradient(145deg, #1c1c1e 0%, #0a0a0c 100%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.1);
+            font-size: 2.3rem;
+            transition: border-color 0.4s, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .gift-front:hover {
+            border-color: rgba(255, 55, 95, 0.5);
+            transform: scale(1.04);
+        }
+
+        /* Box Interior Flipped Layer */
+        .gift-back {
+            transform: rotateY(180deg);
+        }
+
+        /* Incorrect Box Layout state */
+        .gift-back.wrong-choice {
+            background: #1c1c1e;
+            border: 1.5px solid var(--red-accent);
+            color: #ffffff;
+            font-size: 0.8rem;
+            font-weight: 500;
+            padding: 8px;
+            text-align: center;
+            line-height: 1.3;
+            flex-direction: column;
+        }
+
+        .gift-back.wrong-choice span {
+            font-size: 1.6rem;
+            margin-bottom: 4px;
+        }
+
+        /* Winning Box Layout state */
+        .gift-back.correct-choice {
+            background: #1c1c1e;
+            border: 1.5px solid var(--gold-accent);
+            font-size: 2.3rem;
+            box-shadow: 0 0 20px rgba(255, 214, 10, 0.2);
+        }
+
+        /* 3D Physics Shake on wrong selections */
+        @keyframes boxShake3d {
+            0%, 100% { transform: rotateY(180deg) translateX(0); }
+            20%, 60% { transform: rotateY(180deg) translateX(-5px) rotateZ(-1deg); }
+            40%, 80% { transform: rotateY(180deg) translateX(5px) rotateZ(1deg); }
+        }
+
+        .shake-element {
+            animation: boxShake3d 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+        }
+
+        .flipped-element {
+            transform: rotateY(180deg);
+        }
+
+        /* Animated Greeting Intro Layer Panel */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 2rem;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+
+        .glow-announcement-title {
+            font-weight: 800;
+            font-size: 3rem;
+            line-height: 1.15;
+            color: #ffffff;
+            margin-bottom: 1.5rem;
+            letter-spacing: -0.04em;
+        }
+
+        .glow-announcement-title span {
+            color: var(--pink-accent);
+        }
+
+        .glow-announcement-sub {
+            font-family: var(--font-apple-serif);
+            font-size: 1.8rem;
+            font-style: italic;
+            font-weight: 500;
+            color: var(--gold-accent);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Ambient Heart Particles Layer -->
+    <canvas id="ambientParticleCanvas"></canvas>
+
+    <!-- Animated Birthday Overlay Panel -->
+    <div class="modal-overlay" id="p1CutsceneOverlay">
+        <div class="glow-announcement-title">🎉 HAPPY<br>18TH BIRTHDAY<br><span>MY LOVE ❤️</span></div>
+        <div class="glow-announcement-sub">Happy Birthday, My Champion ⚽</div>
+    </div>
+
+    <!-- Main Grid Dashboard Component -->
+    <div class="glass-panel">
+        <h1 class="title-romantic">Pick a Mystery Box</h1>
+        <p class="subtitle-romantic">Only one box hides your birthday surprise</p>
+        
+        <div class="grid-3x3" id="mysteryGridBox"></div>
+    </div>
+
+    <script>
+        // Randomly assign winning index from 0 to 8
+        let secretWinningBoxIdx = Math.floor(Math.random() * 9);
+        let systemInterfaceBlocker = false;
+
+        function buildMysteryBoxGrid() {
+            const gridLayout = document.getElementById('mysteryGridBox');
+            if(!gridLayout) return;
+            gridLayout.innerHTML = '';
+
+            for (let i = 0; i < 9; i++) {
+                const structuralFrame = document.createElement('div');
+                structuralFrame.classList.add('box-wrapper');
+                
+                const customBoxEntity = document.createElement('div');
+                customBoxEntity.classList.add('gift-box');
+                customBoxEntity.onclick = () => processMysteryBoxClick(customBoxEntity, i);
+
+                const faceFront = document.createElement('div');
+                faceFront.classList.add('gift-front');
+                faceFront.innerText = '🎁';
+
+                const faceBack = document.createElement('div');
+                faceBack.classList.add('gift-back');
+                
+                if(i === secretWinningBoxIdx) {
+                    faceBack.classList.add('correct-choice');
+                    faceBack.innerText = '❤️';
+                } else {
+                    faceBack.classList.add('wrong-choice');
+                    faceBack.innerHTML = '<span>❌</span>Try Again';
+                }
+
+                customBoxEntity.appendChild(faceFront);
+                customBoxEntity.appendChild(faceBack);
+                structuralFrame.appendChild(customBoxEntity);
+                gridLayout.appendChild(structuralFrame);
+            }
+        }
+
+        function processMysteryBoxClick(boxNode, clickedIndex) {
+            if(boxNode.classList.contains('flipped-element') || systemInterfaceBlocker) return;
+            
+            boxNode.classList.add('flipped-element');
+
+            if(clickedIndex === secretWinningBoxIdx) {
+                systemInterfaceBlocker = true;
+                
+                // Fire explosive center confetti celebration
+                setTimeout(() => {
+                    confetti({ particleCount: 140, spread: 80, origin: { y: 0.6 } });
+                    document.getElementById('p1CutsceneOverlay').style.display = 'flex';
+                }, 400);
+
+                // Simulate redirect trigger transition delay
+                setTimeout(() => {
+                    document.getElementById('p1CutsceneOverlay').style.display = 'none';
+                    systemInterfaceBlocker = false;
+                    alert("Transitioning to Stage 2: The King Page Next!");
+                }, 3400);
+
+            } else {
+                // Incorrect choice: freeze input, shake, then flip box back over
+                systemInterfaceBlocker = true;
+                setTimeout(() => boxNode.classList.add('shake-element'), 350);
+                
+                setTimeout(() => {
+                    boxNode.classList.remove('flipped-element', 'shake-element');
+                    systemInterfaceBlocker = false;
+                }, 1400);
+            }
+        }
+
+        /* DYNAMIC FLOATING CANVAS ENGINE SETUP */
+        const canvas = document.getElementById('ambientParticleCanvas');
+        if(canvas) {
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+            const resize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+            window.addEventListener('resize', resize); resize();
+
+            class HeartParticle {
+                constructor() { this.reset(true); }
+                reset(init = false) {
+                    this.x = Math.random() * canvas.width;
+                    this.y = init ? Math.random() * canvas.height : canvas.height + 20;
+                    this.size = Math.random() * 3 + 1.5;
+                    this.speedY = -(Math.random() * 0.8 + 0.4);
+                    this.drift = Math.random() * 0.4 - 0.2;
+                    this.opacity = Math.random() * 0.4 + 0.1;
+                }
+                step() {
+                    this.y += this.speedY; this.x += this.drift;
+                    if(this.y < -20) this.reset(false);
+                    ctx.save(); ctx.globalAlpha = this.opacity; ctx.fillStyle = '#ff375f';
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y + this.size/4);
+                    ctx.bezierCurveTo(this.x - this.size/2, this.y - this.size/2, this.x - this.size, this.y + this.size/3, this.x, this.y + this.size);
+                    ctx.bezierCurveTo(this.x + this.size, this.y + this.size/3, this.x + this.size/2, this.y - this.size/2, this.x, this.y + this.size/4);
+                    ctx.fill(); ctx.restore();
+                }
+            }
+            for(let i=0; i<30; i++) particles.push(new HeartParticle());
+            const loop = () => { ctx.clearRect(0,0,canvas.width,canvas.height); particles.forEach(p => p.step()); requestAnimationFrame(loop); };
+            loop();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            buildMysteryBoxGrid();
+        });
+    </script>
+</body>
+</html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stage 2: You Are My King 👑</title>
+
+    <style>
+        :root {
+            --bg-dark: #000000; /* Pure Apple Deep Black */
+            --pink-accent: #ff375f; /* Apple iOS Premium Pink */
+            --gold-accent: #ffd60a; /* Apple iOS Premium Gold */
+            --glass-bg: rgba(28, 28, 30, 0.7); /* Apple Heavy Frost Glass */
+            --glass-border: rgba(255, 255, 255, 0.1);
+            
+            --font-apple-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+            --font-apple-serif: "New York", Georgia, Cambria, "Times New Roman", Times, serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            letter-spacing: -0.022em;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #ffffff;
+            font-family: var(--font-apple-display);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 50% 10%, rgba(255, 55, 95, 0.12) 0%, transparent 50%),
+                radial-gradient(circle at 50% 90%, rgba(142, 68, 173, 0.08) 0%, transparent 60%);
+            background-attachment: fixed;
+            padding: 1.25rem;
+        }
+
+        /* Ambient Dynamic Floating Hearts Canvas Background */
+        #ambientParticleCanvas {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Apple Glassmorphic Panel */
+        .glass-panel {
+            position: relative;
+            z-index: 2;
+            background: var(--glass-bg);
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            border: 1px solid var(--glass-border);
+            border-radius: 32px;
+            padding: 3.5rem 2rem;
+            max-width: 480px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 40px 80px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Crown Presentation Layer */
+        .crown-wrapper {
+            position: relative;
+            margin-bottom: 2rem;
+        }
+        
+        .crown-render {
+            width: 140px; 
+            height: 140px;
+            filter: drop-shadow(0 15px 30px rgba(255, 214, 10, 0.35));
+            animation: floatingCrownPhysics 4s ease-in-out infinite;
+        }
+
+        @keyframes floatingCrownPhysics {
+            0%, 100% { transform: translateY(0) rotate(-1deg); }
+            50% { transform: translateY(-12px) rotate(2deg); filter: drop-shadow(0 25px 40px rgba(255, 214, 10, 0.45)); }
+        }
+
+        /* Main Heading Typography */
+        .king-heading-title {
+            font-family: var(--font-apple-display);
+            font-weight: 800;
+            font-size: 2.3rem;
+            margin-bottom: 1.5rem;
+            letter-spacing: -0.04em;
+            background: linear-gradient(135deg, #ffffff 40%, var(--gold-accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Paragraph Message Layout */
+        .emotional-tribute-message {
+            font-family: var(--font-apple-serif);
+            font-size: 1.1rem;
+            line-height: 1.8;
+            color: #e5e5ea;
+            font-weight: 400;
+            margin-bottom: 3rem;
+            white-space: pre-line;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Realistic Apple 3D Button */
+        .premium-btn {
+            background: linear-gradient(135deg, var(--pink-accent), #d61f52);
+            color: #ffffff;
+            font-family: var(--font-apple-display);
+            border: none;
+            padding: 1rem 3.5rem;
+            font-size: 0.95rem;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #9e0e33, 0 12px 20px rgba(0, 0, 0, 0.4);
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+            transform: translateY(0);
+            outline: none;
+        }
+
+        .premium-btn:hover {
+            filter: brightness(1.08);
+        }
+
+        .premium-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #9e0e33, 0 4px 8px rgba(0, 0, 0, 0.4);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Ambient Heart Particles Layer -->
+    <canvas id="ambientParticleCanvas"></canvas>
+
+    <!-- Main Content Container -->
+    <div class="glass-panel">
+        
+        <!-- Premium SVG Crown Component -->
+        <div class="crown-wrapper">
+            <svg class="crown-render" viewBox="0 0 100 100">
+                <defs>
+                    <linearGradient id="appleGoldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#fff5cc" />
+                        <stop offset="50%" stop-color="#ffd60a" />
+                        <stop offset="100%" stop-color="#b89b00" />
+                    </linearGradient>
+                </defs>
+                <path d="M12,78 L88,78 L83,43 L67,63 L50,28 L33,63 L17,43 Z" fill="url(#appleGoldGradient)"/>
+                <rect x="15" y="73" width="70" height="5" fill="#80640d" rx="2"/>
+                <!-- Jewels -->
+                <circle cx="50" cy="25" r="3.5" fill="#ff453a" />
+                <circle cx="16" cy="40" r="2.5" fill="#ff453a" />
+                <circle cx="84" cy="40" r="2.5" fill="#ff453a" />
+                <circle cx="35" cy="75" r="1.5" fill="#fff" />
+                <circle cx="50" cy="75" r="1.5" fill="#fff" />
+                <circle cx="65" cy="75" r="1.5" fill="#fff" />
+            </svg>
+        </div>
+        
+        <h2 class="king-heading-title">YOU ARE MY KING ❤️</h2>
+        
+        <p class="emotional-tribute-message">Every smile of yours is my favorite.
+            Every goal you achieve makes me proud.
+            Thank you for loving me,
+            supporting me,
+            and making my life beautiful.
+
+            Happy 18th Birthday,
+            My Champion,
+            My Best Friend,
+            My Forever.
+
+            I Love You ❤️</p>
+        
+        <button class="premium-btn" onclick="nextStageTrigger()">Continue ❤️</button>
+    </div>
+
+    <script>
+        function nextStageTrigger() {
+            alert("Transitioning to Stage 3: The Memory Card Game Next!");
+        }
+
+        /* DYNAMIC FLOATING CANVAS ENGINE SETUP */
+        const canvas = document.getElementById('ambientParticleCanvas');
+        if(canvas) {
+            const ctx = canvas.getContext('2d');
+            let particles = [];
+            const resize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+            window.addEventListener('resize', resize); resize();
+
+            class HeartParticle {
+                constructor() { this.reset(true); }
+                reset(init = false) {
+                    this.x = Math.random() * canvas.width;
+                    this.y = init ? Math.random() * canvas.height : canvas.height + 20;
+                    this.size = Math.random() * 3 + 1.5;
+                    this.speedY = -(Math.random() * 0.8 + 0.4);
+                    this.drift = Math.random() * 0.4 - 0.2;
+                    this.opacity = Math.random() * 0.4 + 0.1;
+                }
+                step() {
+                    this.y += this.speedY; this.x += this.drift;
+                    if(this.y < -20) this.reset(false);
+                    ctx.save(); ctx.globalAlpha = this.opacity; ctx.fillStyle = '#ff375f';
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y + this.size/4);
+                    ctx.bezierCurveTo(this.x - this.size/2, this.y - this.size/2, this.x - this.size, this.y + this.size/3, this.x, this.y + this.size);
+                    ctx.bezierCurveTo(this.x + this.size, this.y + this.size/3, this.x + this.size/2, this.y - this.size/2, this.x, this.y + this.size/4);
+                    ctx.fill(); ctx.restore();
+                }
+            }
+            for(let i=0; i<30; i++) particles.push(new HeartParticle());
+            const loop = () => { ctx.clearRect(0,0,canvas.width,canvas.height); particles.forEach(p => p.step()); requestAnimationFrame(loop); };
+            loop();
+        }
+    </script>
+</body>
+</html>
